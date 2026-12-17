@@ -233,18 +233,26 @@ msgs = await cron('2026-11-13T08:00:00Z');
 t('the same job failing again that day: no second message', !msgs.some((m) => m.text.includes('Збій')));
 broken = false; SCANS.list = list;
 
-t('calendar note: nothing in November', calendarNote(new Date('2026-11-16T09:00:00Z')) === null);
-t('calendar note: Monday 10:00 in December, with the days left', /закінчується 31 грудня 2026 р\. \(залишилось 24 дн\.\)/.test(calendarNote(new Date('2026-12-07T09:05:00Z')) || ''), calendarNote(new Date('2026-12-07T09:05:00Z')));
-t('calendar note: not on other days or hours', calendarNote(new Date('2026-12-08T09:05:00Z')) === null && calendarNote(new Date('2026-12-07T10:05:00Z')) === null);
-t('calendar note: after the end it says the reminders have stopped', /закінчився/.test(calendarNote(new Date('2027-01-04T09:05:00Z')) || ''));
-msgs = await cron('2026-12-07T09:00:00Z');
+// around the end of smittia/kalender.json ("until"), whatever year it covers: Mondays at 10:00 in Berlin (09:00 UTC in winter)
+const KAL = JSON.parse(readFileSync(new URL('../smittia/kalender.json', import.meta.url), 'utf8'));
+const END = KAL.until, YEAR = END.slice(0, 4);
+const shift = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const monday = (iso, step) => { let d = iso; while (new Date(d + 'T12:00:00Z').getUTCDay() !== 1) d = shift(d, step); return d; };
+const FAR = monday(shift(END, -40), -1), NEAR = monday(shift(END, -7), -1), AFTER = monday(shift(END, 1), 1);
+const LEFT = Math.round((Date.parse(END) - Date.parse(NEAR)) / 864e5);
+const ENDS = new Date(END + 'T12:00:00Z').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+t('calendar note: nothing more than a month before the end', calendarNote(new Date(FAR + 'T09:00:00Z')) === null, FAR);
+t('calendar note: Monday 10:00 in the last month, with the days left', (calendarNote(new Date(NEAR + 'T09:05:00Z')) || '').includes(`закінчується ${ENDS} (залишилось ${LEFT} дн.)`), calendarNote(new Date(NEAR + 'T09:05:00Z')));
+t('calendar note: not on other days or hours', calendarNote(new Date(shift(NEAR, 1) + 'T09:05:00Z')) === null && calendarNote(new Date(NEAR + 'T10:05:00Z')) === null);
+t('calendar note: after the end it says the reminders have stopped', /закінчився/.test(calendarNote(new Date(AFTER + 'T09:05:00Z')) || ''));
+msgs = await cron(NEAR + 'T09:00:00Z');
 t('the calendar note reaches who asked for failure messages, once', msgs.filter((m) => m.text.startsWith('🗓')).length === 1);
-msgs = await cron('2026-12-07T09:00:00Z');
+msgs = await cron(NEAR + 'T09:00:00Z');
 t('… not twice', !msgs.some((m) => m.text.startsWith('🗓')));
 
 kv.set('sub:4242', JSON.stringify({ id: 4242, district: '2', bins: ['rest', 'papier', 'gelb'], rhythm: '14' }));
-msgs = await cron('2026-12-31T17:00:00Z');   // 18:00 on the calendar's last day
-t('last evening of the calendar: waste subscribers hear that reminders pause', msgs.some((m) => m.chat_id === 4242 && m.text.includes('на 2026 рік закінчився')), JSON.stringify(msgs.map((m) => m.text.slice(0, 60))));
+msgs = await cron(END + 'T17:00:00Z');   // 18:00 on the calendar's last day
+t('last evening of the calendar: waste subscribers hear that reminders pause', msgs.some((m) => m.chat_id === 4242 && m.text.includes(`на ${YEAR} рік закінчився`)), JSON.stringify(msgs.map((m) => m.text.slice(0, 60))));
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

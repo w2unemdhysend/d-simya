@@ -162,6 +162,12 @@ t('a wrong code: 404', (await post('/forma', USER_A, { action: 'join', code: 'ZZ
 t('join with the code', (await post('/forma', USER_A, { action: 'join', code: inv.body.code.toLowerCase() })).status === 200);
 const ms = await FORMA.get('u:5151').fetch('https://forma/', { method: 'POST', body: JSON.stringify({ op: 'summary', today: '2026-11-14' }) }).then((r) => r.json());
 t('summary: the seven days end today', ms.days.length === 7 && ms.days[0].day === '2026-11-08' && ms.days[6].day === '2026-11-14' && ms.days[6].kcal === 302, JSON.stringify(ms.days));
+// the partners' view counts the last seven days before the real today: a meal and a workout today, so it has them
+const DAY_NOW = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+await sync(USER_B, 0, [
+  { k: 'e', id: DAY_NOW + '~m9', u: u0, v: { n: 'Сирники', kcal: 201, g: 150, meal: 'b' } },
+  { k: 'x', id: DAY_NOW + '~w9', u: u0, v: { kind: 'w', min: 20 } },
+]);
 const bs = await post('/forma', USER_A, { action: 'buddies' });
 const mb = bs.body.buddies[0] || {};
 t('the partner\'s progress: lost 1.5 kg, about a tenth of the way, a workout', mb.name === 'Ольга' && mb.lost === 1.5 && mb.toGo === 11 && mb.workouts === 1 && mb.logged === 1, JSON.stringify(mb));
