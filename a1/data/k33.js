@@ -57,9 +57,9 @@ export default {
       id: "stellenanzeige", t: "Оголошення про роботу: VZ, TZ, m/w/d", cat: "rede",
       text: [
         "Оголошення (`die Stellenanzeige`) шукають на сайті Агентури праці (`Jobbörse der Bundesagentur für Arbeit`), на порталах вакансій і в місцевій газеті.",
-        "`(m/w/d)` — männlich/weiblich/divers: вакансія для всіх. `VZ` — Vollzeit, повний день (близько 38–40 годин на тиждень); `TZ` — Teilzeit, неповний; `Minijob` — невеликий підробіток (2026 року — до 603 € на місяць).",
+        "`(m/w/d)` — männlich/weiblich/divers: вакансія для всіх. `VZ` — Vollzeit, повний день (близько 38–40 годин на тиждень); `TZ` — Teilzeit, неповний; `Minijob` — невеликий підробіток (з 2027 року — до 633 € на місяць).",
         "`ab sofort` — з цього моменту; `befristet` — на певний строк, `unbefristet` — безстроково; `Schichtdienst` — позмінна робота; `erforderlich` — обов’язково; `wünschenswert` — бажано, але не обов’язково.",
-        "Мінімальна оплата праці (`der Mindestlohn`) 2026 року — 13,90 € за годину брутто. Менше платити не можна й на мініроботі.",
+        "Мінімальна оплата праці (`der Mindestlohn`) з 1 січня 2027 року — 14,60 € за годину брутто. Менше платити не можна й на мініроботі.",
       ],
       tables: [
         { head: ["В оголошенні", "Значення"], rows: [["Wir suchen ab sofort …", "Шукаємо з цього моменту …"], ["Ihre Aufgaben", "Ваші обов’язки"], ["Ihr Profil / Das bringen Sie mit", "Що ми чекаємо від вас"], ["Wir bieten", "Що пропонуємо ми"], ["Berufserfahrung erwünscht", "Досвід бажаний"], ["Bewerbungsunterlagen", "Документи для відгуку: лист, резюме, свідоцтва"]] },
