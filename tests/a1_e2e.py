@@ -165,7 +165,7 @@ async def main():
               and sorted((await pg.evaluate("JSON.parse(localStorage.getItem('a1-progress'))"))['done']) == sorted([f'3:{mc[1]}', f'3:{gap[1]}']))
         await pg.wait_for_timeout(1700)
         cloud = await pg.evaluate("JSON.parse(window.__cloud.a1 || 'null')")
-        check('progress: and in Telegram\'s cloud', cloud and sorted(cloud['d'].split(',')) == sorted([f'3:{mc[1]}', f'3:{gap[1]}']) and cloud['l'] == 3, str(cloud))
+        check('progress: and in Telegram\'s cloud', cloud and cloud['d'] == '3:' + '.'.join(str(x) for x in sorted({int(mc[1]), int(gap[1])})) and cloud['l'] == 3, str(cloud))
         await shot(pg, 'a1-tasks.png', False)
         await pg.reload(); await pg.wait_for_timeout(600)
         check('after a reload: the same tab, the solved exercises stay solved', await pg.evaluate("document.querySelector('[role=tab][aria-selected=true]').id") == 'tab-tasks'
@@ -277,6 +277,15 @@ async def main():
         ctx, pg = await context(browser, cloud={'a1': json.dumps({'d': '6:0,6:1,6:2', 'l': 6})})
         await pg.goto(base + 'a1/'); await pg.wait_for_timeout(700)
         check('progress solved on another phone arrives from Telegram', await text(pg, '.chrow[data-ch="6"] .pr') == '3/17' and '6. Продукти' in await text(pg, '.hcard.cont'))
+        # the whole course solved: the record still fits into Telegram's cloud (4096 characters), and another phone reads it
+        await pg.evaluate("async () => { const { CHAPTERS } = await import('/a1/data/index.js'), done = {}; CHAPTERS.forEach((c, n) => c.tasks.forEach((t, i) => { done[`${n + 1}:${i}`] = 1; })); localStorage.setItem('a1-progress', JSON.stringify({ done, last: 1 })); }")
+        await pg.goto(base + 'a1/?ch=3'); await pg.wait_for_timeout(2200)
+        full, total = await pg.evaluate('window.__cloud.a1'), await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('a1-progress')).done).length")
+        check('every exercise solved: the record in the cloud keeps within 4096 characters', total > 800 and '48:' in full and len(full) <= 4096, f'{total}: {len(full)}')
+        await ctx.close()
+        ctx, pg = await context(browser, cloud={'a1': full})
+        await pg.goto(base + 'a1/'); await pg.wait_for_timeout(700)
+        check('…and another phone has every exercise from it', await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('a1-progress')).done).length") == total)
         await ctx.close()
 
         # ---------------- who speaks: Тарас or Леся, switched in the menu's settings ----------------

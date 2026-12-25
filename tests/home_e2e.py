@@ -63,6 +63,8 @@ async def page(browser, url, when=DEP['at'], store=None, tg='', width=390, schem
     await pg.goto(url)
     await pg.wait_for_selector('#dep-body .deps, #dep-body .sub', timeout=8000)
     await pg.wait_for_selector('#waste-body .big', timeout=8000)
+    # the cards and tiles have slid into place (on a busy computer that takes longer than any fixed wait)
+    await pg.evaluate("Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))")
     await pg.wait_for_timeout(250)
     return ctx, pg, w
 

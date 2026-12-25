@@ -1,30 +1,27 @@
 // «Тренажери»: sessions of ten generated questions (gen.js) with the mistakes coming back (srs.js), and «Розмова з ШІ»
 // (the Worker's /talk). Screens: the hub, a session, the conversation; each is a step in the history (Back returns).
-import { $, tg, haptic, load, store, cloudGet, cloudSet, plural } from '../../igry/kit.js';
+import { $, tg, haptic, load, store, plural } from '../../igry/kit.js';
 import { esc, API } from '../../assets/site.js';
 import { TRAINERS, question, check, setGender } from './gen.js';
-import * as srs from './srs.js';
+import * as srs from './srs.js?v=b891fad3';
+import { book as state, save as keep, sync } from './book.js?v=10a901b1';
 import * as sound from '../../audio/say.js';
 
-const SKEY = 'a1-trener', N = 10, GOAL = 10;
+const N = 10, GOAL = 10;
 // today in Xanten, 'YYYY-MM-DD'
 const today = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 const LEVELS = { a1: ['A1', [1, 16]], a2: ['A2', [17, 32]], b1: ['B1', [33, 48]], all: ['A1–B1', [1, 48]] };
-let state = Object.assign(srs.empty(), load(SKEY) || {});
 let level = LEVELS[load('a1-trener-level')] ? load('a1-trener-level') : 'a1';
-const save = () => { srs.tidy(state, today()); store(SKEY, state); cloudSet(SKEY, { items: state.items }); };
+const save = () => keep(today());
 // «Без звуку» (the speaker in the header): no word or sentence is read aloud after an answer, e.g. on the bus. Kept on this phone.
 let muted = load('a1-trener-mute') === true;
 const muteBtn = $('#mutebtn');
 const showMute = () => { if (!muteBtn) return; muteBtn.setAttribute('aria-pressed', String(muted)); muteBtn.title = muted ? 'Звук вимкнено' : 'Без звуку'; };
 if (muteBtn) muteBtn.addEventListener('click', () => { muted = !muted; store('a1-trener-mute', muted); if (muted) sound.stop(); showMute(); haptic('tap'); });
 showMute();
-cloudGet(SKEY).then((c) => {   // another phone: its mistakes come back here too
-  if (!c || !c.items) return;
-  for (const [k, v] of Object.entries(c.items)) if (!state.items[k] || state.items[k].due > v.due) state.items[k] = v;
-  if (view === 'hub') renderHub();
-}).catch(() => {});
+sync().then((more) => { if (more && view === 'hub') renderHub(); });   // another phone: its mistakes come back here too
 const T = Object.fromEntries(TRAINERS.map((t) => [t.id, t]));
+const dueNow = (which) => srs.due(state, which, today()).filter((x) => T[x.trainer]);   // the record also holds those of «Leben in Deutschland»
 // the course's sentences speak as Тарас or Леся (the menu's settings)
 const gender = () => { try { return localStorage.getItem('dsimya-gender') === 'f' ? 'f' : 'm'; } catch (e) { return 'm'; } };
 setGender(gender());
@@ -46,7 +43,7 @@ try { if (tg && tg.BackButton) tg.BackButton.onClick(back); } catch (e) { /* old
 
 /* ---------------- the hub ---------------- */
 function renderHub() {
-  const d = today(), done = state.days[d] || 0, st = srs.streak(state, d, GOAL), all = srs.due(state, null, d);
+  const d = today(), done = state.days[d] || 0, st = srs.streak(state, d, GOAL), all = dueNow(null);
   const dueOf = (id) => all.filter((x) => x.trainer === id).length;
   $('#view-hub').innerHTML = `<div class="chips" role="radiogroup" aria-label="Рівень">${Object.entries(LEVELS).map(([k, [n, r]]) => `<button class="chip" type="button" role="radio" data-level="${k}" aria-checked="${level === k}">${n} · розд. ${r[0]}–${r[1]}</button>`).join('')}</div>
     <section class="card today"><span><b>Сьогодні: ${done} ${plural(done, 'відповідь', 'відповіді', 'відповідей')}</b><br><span class="note">${done >= GOAL ? '✓ Денну норму виконано' : `Норма — ${GOAL} на день`}</span></span>${st ? `<span class="note">🔥 ${st} ${plural(st, 'день', 'дні', 'днів')} поспіль</span>` : ''}</section>
@@ -64,10 +61,14 @@ $('#view-hub').addEventListener('click', (e) => {
 /* ---------------- a session ---------------- */
 let S = null;
 function start(which) {
-  const d = today(), range = LEVELS[level][1], mix = which === 'mix';
-  const dueList = srs.due(state, mix ? null : which, d).slice(0, mix ? N : 5);
+  const range = LEVELS[level][1], mix = which === 'mix', max = mix ? N : 5;
   const qs = [];
-  for (const x of dueList) { try { qs.push({ t: x.trainer, q: question(x.trainer, [1, 32], Math.random, x.key) }); } catch (er) { /* a key from an older version */ } }
+  for (const x of dueNow(mix ? null : which)) {
+    if (qs.length >= max) break;
+    let q = null; try { q = question(x.trainer, LEVELS.all[1], Math.random, x.key); } catch (er) { /* a key from an older version */ }
+    if (q && q.key === x.key) qs.push({ t: x.trainer, q });
+    else srs.drop(state, `${x.trainer}:${x.key}`);   // the course has no such word any more
+  }
   while (qs.length < N) { const t = mix ? TRAINERS[Math.floor(Math.random() * TRAINERS.length)].id : which; qs.push({ t, q: question(t, range) }); }
   S = { which, list: qs.slice(0, N), i: 0, right: 0, missed: [], again: new Set(), picked: [] };
   go('run', view === 'run'); renderQ();
@@ -209,4 +210,4 @@ const q0 = new URLSearchParams(location.search).get('v');
 if (q0 === 'talk') { try { history.replaceState({ tr: 'talk' }, '', '?v=talk'); } catch (e) { /* file:// */ } show('talk'); renderTalk(); }
 else { try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ } show('hub'); }
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* older Telegram */ } }
-window.__trener = { state, question, srs };
+window.__trener = { state, question, srs, session: () => S };

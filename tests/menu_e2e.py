@@ -8,7 +8,7 @@ the page is unreachable while it is open, and going to another section leaves a 
 (Back returns to the page, not to an open menu). Exits 1 if a check fails.
 """
 import asyncio, functools, http.server, os, sys, threading
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError, async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # in menu order: home first, the appliance instructions last
@@ -41,6 +41,8 @@ async def main():
         for path, name in PAGES.items():
             await pg.goto(base + path); await pg.wait_for_timeout(300)
             await pg.click('#menubtn'); await pg.wait_for_timeout(400)
+            try: await pg.wait_for_function("Math.round(document.querySelector('#drawer .drawer-panel').getBoundingClientRect().left) === 0", timeout=4000)   # slid in (slower on a busy computer)
+            except PlaywrightError: pass   # the check below says what is wrong
             info = await pg.evaluate("""() => {
               const d = document.getElementById('drawer'), links = [...d.querySelectorAll('nav a')];   // the games icon is outside the list on purpose (tests/igry_e2e.py)
               return {open: d.classList.contains('open'), names: links.map(a => a.querySelector('b').textContent),

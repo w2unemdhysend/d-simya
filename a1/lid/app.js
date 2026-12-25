@@ -5,14 +5,15 @@ import { esc } from '../../assets/site.js';
 // a question or answer: may break after a slash, so «Ministerpräsidentinnen/Ministerpräsidenten.» fits a narrow phone
 const brk = (t) => esc(t).replace(/\//g, '/<wbr>');
 import { QUESTIONS, BY_ID, TOPICS, EXAM, STAND, examSet } from './data.js';
-import * as srs from '../trener/srs.js';
+import * as srs from '../trener/srs.js?v=b891fad3';
+import { book as S, save as keep, sync } from '../trener/book.js?v=10a901b1';
 
-const KEY = 'a1-lid', SKEY = 'a1-trener';
+const KEY = 'a1-lid';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 // ok: {id: right answers in a row}; last: the next question in order; uk: show the translation; exams: [{at, right}]
 const P = Object.assign({ ok: {}, last: 0, uk: true, exams: [] }, load(KEY) || {});
-let S = Object.assign(srs.empty(), load(SKEY) || {});
-const save = () => { store(KEY, P); cloudSet(KEY, { ok: P.ok, last: P.last }); srs.tidy(S, today()); store(SKEY, S); cloudSet(SKEY, { items: S.items }); };
+const save = () => { store(KEY, P); cloudSet(KEY, { ok: P.ok, last: P.last }); keep(today()); };
+sync().then((more) => { if (more && view === 'hub') renderHub(); });   // the mistakes from another phone
 cloudGet(KEY).then((c) => { if (!c || !c.ok) return; for (const [k, v] of Object.entries(c.ok)) if ((P.ok[k] || 0) < v) P.ok[k] = v; P.last = Math.max(P.last, c.last || 0); if (view === 'hub') renderHub(); }).catch(() => {});
 const learned = (x) => (P.ok[x.id] || 0) >= 2;   // right twice in a row
 const dueIds = () => srs.due(S, 'lid', today()).map((d) => d.key).filter((k) => BY_ID.has(k));

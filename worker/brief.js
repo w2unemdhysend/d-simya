@@ -228,14 +228,17 @@ export async function webhook(request, env, tgSend) {
   try { u = await request.json(); } catch { return ok; }
   const msg = u && u.message;
   if (!msg || (typeof msg.text !== 'string' && !msg.voice) || !msg.chat || msg.chat.type !== 'private' || !msg.from || msg.from.is_bot) return ok;
-  if (!(await admit(env, msg.from))) {
-    // someone outside the family: one line, and only when they press /start themselves; anything else, silence
-    if (/^\/start(?:@\w+)?(?:\s|$)/i.test(msg.text.trim())) await tgSend(env, msg.chat.id, PRIVATE, HOME_BUTTON);
-    return ok;
-  }
-  if (msg.voice) { await voiceMessage(env, msg, tgSend); return ok; }
-  const a = await answer(env, msg.text.slice(0, 200), msg.from.id, new Date());
-  if (a) await tgSend(env, msg.chat.id, a.text, a.button);
+  try {
+    if (!(await admit(env, msg.from))) {
+      // someone outside the family: one line, and only when they press /start themselves; anything else (a voice
+      // message has no text at all), silence
+      if (/^\/start(?:@\w+)?(?:\s|$)/i.test((msg.text || '').trim())) await tgSend(env, msg.chat.id, PRIVATE, HOME_BUTTON);
+      return ok;
+    }
+    if (msg.voice) { await voiceMessage(env, msg, tgSend); return ok; }
+    const a = await answer(env, msg.text.slice(0, 200), msg.from.id, new Date());
+    if (a) await tgSend(env, msg.chat.id, a.text, a.button);
+  } catch (e) { console.log('webhook failed', String(e && e.stack || e)); }
   return ok;
 }
 

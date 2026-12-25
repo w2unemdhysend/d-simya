@@ -109,14 +109,14 @@ Hausverwaltung Nord`,
   {
     id: 'l3c', teil: 3, title: 'Запрошення з Jobcenter', text: `Einladung
 Sehr geehrte Frau Melnyk,
-bitte kommen Sie am Donnerstag, 22. Mai, um 9:30 Uhr zu einem Gespräch über Ihre berufliche Situation in das Jobcenter Wesel, Zimmer 214. Bringen Sie bitte Ihren Ausweis, Ihren Lebenslauf und Ihre Zeugnisse mit. Wenn Sie den Termin nicht wahrnehmen können, melden Sie sich bitte vorher telefonisch. Wenn Sie ohne wichtigen Grund nicht kommen, kann Ihr Bürgergeld gekürzt werden.
+bitte kommen Sie am Donnerstag, 22. Mai, um 9:30 Uhr zu einem Gespräch über Ihre berufliche Situation in das Jobcenter Wesel, Zimmer 214. Bringen Sie bitte Ihren Ausweis, Ihren Lebenslauf und Ihre Zeugnisse mit. Wenn Sie den Termin nicht wahrnehmen können, melden Sie sich bitte vorher telefonisch. Wenn Sie ohne wichtigen Grund nicht kommen, kann Ihr Grundsicherungsgeld gekürzt werden.
 Mit freundlichen Grüßen
 Ihr Jobcenter`,
     tasks: [
       { kind: 'rf', q: 'Frau Melnyk soll Dokumente über ihre Ausbildung mitbringen.', a: 1 },
       { kind: 'mc', q: 'Was passiert, wenn Frau Melnyk ohne Grund nicht kommt?', o: ['Sie bekommt einen neuen Termin.', 'Sie bekommt vielleicht weniger Geld.', 'Sie muss einen Brief schreiben.'], a: 1 },
     ],
-    glossary: [['einen Termin wahrnehmen', 'прийти на призначену зустріч'], ['der Lebenslauf', 'резюме'], ['das Zeugnis', 'атестат, свідоцтво, відгук з роботи'], ['kürzen', 'скоротити']],
+    glossary: [['das Grundsicherungsgeld', 'допомога від Jobcenter (до липня 2026 року — Bürgergeld)'], ['einen Termin wahrnehmen', 'прийти на призначену зустріч'], ['der Lebenslauf', 'резюме'], ['das Zeugnis', 'атестат, свідоцтво, відгук з роботи'], ['kürzen', 'скоротити']],
   },
   {
     id: 'l4a', teil: 4, title: 'Брошура: сортування сміття', text: `So trennen Sie Ihren Müll richtig

@@ -6,7 +6,8 @@ Covers: the hub with the levels and a card per trainer; a session of ten: a righ
 wrong one shows the right choice and comes back later in the same session and on the hub as «на повторення»; the
 result; word order by tapping the words; the level kept; the course's hub links here; the conversation: outside
 Telegram it explains itself, in Telegram a line goes to /talk with the scenario, level and history, and the reply and
-the correction are shown; the daily limit; 340 px without sideways scrolling, dark theme. Exits 1 if a check fails.
+the correction are shown; the daily limit; 90 mistakes with Telegram's cloud
+(4096 characters a record): no answer is lost on closing, a new phone gets everything; 340 px without sideways scrolling, dark theme. Exits 1 if a check fails.
 """
 import asyncio, functools, http.server, json, os, re, sys, threading, urllib.parse
 from playwright.async_api import async_playwright
@@ -30,9 +31,24 @@ TG = """window.Telegram = {WebApp: {platform: 'android', colorScheme: 'light', i
   ready() {}, expand() {}, onEvent() {}, isVersionAtLeast() { return false; }, setHeaderColor() {}, setBackgroundColor() {}, openLink() {},
   HapticFeedback: {selectionChanged() {}, impactOccurred() {}, notificationOccurred() {}}, BackButton: {show() {}, hide() {}, onClick() {}}}};"""
 
+# Telegram with its cloud as it really behaves: at most 4096 characters a record; what is stored outlives the page
+# (localStorage stands in for Telegram's server). __cloudDown: it does not answer.
+CLOUD = """(() => {
+  const S = '__cloud', rd = () => JSON.parse(localStorage.getItem(S) || '{}'), wr = (o) => localStorage.setItem(S, JSON.stringify(o)), no = () => {}, down = () => localStorage.getItem('__cloudDown') === '1';
+  window.Telegram = {WebApp: {platform: 'android', version: '8.0', colorScheme: 'light', initData: '', isVersionAtLeast: () => true, ready: no, expand: no, onEvent: no, setHeaderColor: no, setBackgroundColor: no,
+    BackButton: {show: no, hide: no, onClick: no, offClick: no}, HapticFeedback: {impactOccurred: no, notificationOccurred: no, selectionChanged: no},
+    CloudStorage: {
+      setItem(k, v, cb) { if (down() || v.length > 4096) { cb && cb('VALUE_INVALID'); return; } const o = rd(); o[k] = v; wr(o); cb && cb(null, true); },
+      getItem(k, cb) { setTimeout(() => (down() ? cb('ERROR') : cb(null, rd()[k] || '')), 20); },
+      getItems(ks, cb) { setTimeout(() => { if (down()) return cb('ERROR'); const o = rd(); cb(null, Object.fromEntries(ks.map((k) => [k, o[k] || '']))); }, 20); },
+      removeItem(k, cb) { const o = rd(); delete o[k]; wr(o); cb && cb(null, true); }}}};
+})();"""
+IN_CLOUD = """async () => { const srs = await import('/a1/trener/srs.js'), o = JSON.parse(localStorage.getItem('__cloud') || '{}');
+  return srs.unpack(Object.keys(o).filter((k) => /^a1-trener-\\d+$/.test(k)).map((k) => o[k])).items; }"""
+
 async def phone(browser, base, tg=False, width=390, scheme='light', path='a1/trener/', talk=None):
     ctx = await browser.new_context(viewport={'width': width, 'height': 860}, color_scheme=scheme)
-    await ctx.route('**/telegram.org/**', lambda r: r.fulfill(body=TG if tg else '', content_type='text/javascript'))
+    await ctx.route('**/telegram.org/**', lambda r: r.fulfill(body=tg if isinstance(tg, str) else TG if tg else '', content_type='text/javascript'))
     await ctx.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     if talk is not None:
         async def t(r):
@@ -139,6 +155,40 @@ async def main():
         # the course's hub links here
         ctx, pg = await phone(browser, base, path='a1/')
         check('the course hub: a «Тренажери» tile', await pg.get_attribute('#to-trener', 'href') == 'trener/')
+        await ctx.close()
+
+        # many mistakes: the progress of every answer survives closing the app, and reaches another phone
+        SEED = """async (n) => { const m = await import('/a1/data/wortschatz.js'), items = {};
+          for (const w of m.WORDS.filter(x => x.art).slice(0, n)) items['art:' + w.art + ' ' + w.word] = {box: 0, due: '2026-01-01', bad: 1};
+          localStorage.clear(); localStorage.setItem('a1-trener', JSON.stringify({items, days: {}}));
+          localStorage.setItem('__cloud', JSON.stringify({'a1-trener': JSON.stringify({items: Object.fromEntries(Object.entries(items).slice(0, 60))})})); }"""
+        ctx, pg = await phone(browser, base, tg=CLOUD)
+        await pg.evaluate(SEED, 90); await pg.reload(); await pg.wait_for_timeout(500)
+        check('90 mistakes from before: all on the hub', 'Повторити помилки · 90' in await pg.text_content('#view-hub'), (await pg.text_content('#view-hub'))[:300])
+        await pg.click('[data-start="mix"]'); await pg.wait_for_timeout(150)
+        w1 = (await pg.text_content('.q .task')).replace('___ ', '').strip()
+        a1 = await pg.evaluate("async (w) => (await import('/a1/data/wortschatz.js')).WORDS.find(x => x.word === w && x.art).art", w1)
+        await pg.click(f'.opt:text-is("{a1}")'); await pg.wait_for_timeout(100)
+        await pg.reload(); await pg.wait_for_timeout(700)
+        it = await pg.evaluate("(k) => window.__trener.state.items[k]", f'art:{a1} {w1}')
+        check('…a right answer is still there after closing the app at once', it and it['box'] == 1, str(it))
+        cloud = await pg.evaluate(IN_CLOUD)
+        check('…all 90 are in the cloud, the new answer too; the old single record is gone', len(cloud) == 90 and cloud.get(f'art:{a1} {w1}', {}).get('box') == 1 and 'a1-trener' not in await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('__cloud')))"), str(len(cloud)))
+        await pg.evaluate("localStorage.removeItem('a1-trener')"); await pg.reload(); await pg.wait_for_timeout(700)   # a new phone
+        check('…a new phone gets them all from the cloud', await pg.evaluate("Object.keys(window.__trener.state.items).length") == 90 and 'Повторити помилки · 89' in await pg.text_content('#view-hub'))
+        # B1 words and the mistakes of «Leben in Deutschland» in the same record
+        await pg.evaluate("""async () => { const m = await import('/a1/data/wortschatz.js'), items = {}, day = '2026-01-01';
+          const w = m.WORDS.find(x => x.art && x.ch >= 40); items['art:' + w.de] = {box: 0, due: day, bad: 1}; items['art:die Gibtsnicht'] = {box: 0, due: day, bad: 1};
+          for (let i = 1; i <= 12; i++) items['lid:' + i] = {box: 0, due: '2025-12-01', bad: 1};
+          localStorage.clear(); localStorage.setItem('a1-trener', JSON.stringify({items, days: {}})); window.__b1 = w.word; localStorage.setItem('b1', w.word); }""")
+        await pg.reload(); await pg.wait_for_timeout(500)
+        hub = await pg.text_content('#view-hub')
+        check('the count is of the trainers\' own mistakes, without the 12 of «Leben in Deutschland»', 'Повторити помилки · 2' in hub, hub[:300])
+        await pg.click('[data-start="mix"]'); await pg.wait_for_timeout(150)
+        words, b1 = await pg.evaluate("window.__trener.session().list.map((x) => x.q.key)"), await pg.evaluate("localStorage.getItem('b1')")
+        check('a mistake with a word of B1 is asked again, that very word', any(k.endswith(b1) for k in words[:2]), str(words[:3]))
+        left = await pg.evaluate("Object.keys(window.__trener.state.items)")
+        check('a word the course no longer has is dropped; the other trainer\'s mistakes stay', 'art:die Gibtsnicht' not in left and sum(k.startswith('lid:') for k in left) == 12, str(left))
         await ctx.close()
 
         # the conversation in Telegram

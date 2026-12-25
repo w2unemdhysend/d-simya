@@ -109,7 +109,7 @@ async def main():
         check('D-Ticket on a computer: both store links', 'play.google.com/store/apps/details?id=mentz.com.vrr_cibo_app' in how and 'apps.apple.com/de/app/' in how and 'id1491339288' in how, how)
         check('D-Ticket: button opens a store page in a new tab', await pg.get_attribute('#tk-open', 'target') == '_blank' and (await pg.get_attribute('#tk-open', 'href')).startswith('https://play.google.com/'))
         facts = await pg.evaluate("document.querySelector('.facts').textContent")
-        check('D-Ticket facts: 63 €, cancel by the 10th, ICE/IC not, ID, screenshot', all(x in facts for x in ['63 €', 'до 10-го', 'ICE', 'посвідчення', 'Скриншот']), facts)
+        check('D-Ticket facts: 66,80 € from January 2027, cancel by the 10th, ICE/IC not, ID, screenshot', all(x in facts for x in ['66,80 €', 'з 1 січня 2027', 'до 10-го', 'ICE', 'посвідчення', 'Скриншот']), facts)
         await pg.wait_for_selector('#wxmini:not([hidden])', timeout=4000)
         wx = await pg.inner_text('#wxmini')
         check('weather line: household place, temperature, words', wx.startswith('Lüttingen: 5°, хмарно'), wx)

@@ -61,7 +61,7 @@ for (const tr of TRAINERS) {
     if (q.kind === 'case' && /\b(in|an) (dem|das)\b/.test(q.explain)) bad.push('should merge: ' + q.explain);
     if (q.kind === 'adj' && /^(Das ist|Ich sehe|mit) [a-zäöüß]+___/.test(q.prompt) && !/\(множина\)/.test(q.hint)) bad.push('no article with a single thing: ' + q.prompt);
     // the question again from its key (spaced repetition) is the same item
-    if (q.kind !== 'order') { const again = question(tr.id, [1, 48], r, q.key); if (again.key.split('|')[0] !== q.key.split('|')[0]) bad.push('again: ' + q.key + ' → ' + again.key); }
+    const again = question(tr.id, [1, 48], r, q.key); if (again.key !== q.key) bad.push('again: ' + q.key + ' → ' + again.key);
   }
   t(`${tr.uk}: 1 500 questions, each complete, the answer among the choices, a key that brings it back`, !bad.length, bad.slice(0, 4).join(' || '));
 }
@@ -90,6 +90,44 @@ srs.grade(s, 'verb', 'fahren|1', false, '2026-11-14');
 t('due of all trainers names the trainer and the key', JSON.stringify(srs.due(s, null, '2026-11-14')) === JSON.stringify([{ trainer: 'verb', key: 'fahren|1' }]));
 const st = { items: {}, days: { '2026-11-12': 10, '2026-11-13': 12, '2026-11-14': 3 } };
 t('streak: today not done yet counts up to yesterday', srs.streak(st, '2026-11-14') === 2 && srs.streak({ ...st, days: { ...st.days, '2026-11-14': 10 } }, '2026-11-14') === 3);
+
+/* ---------------- the same record on two phones, through Telegram's cloud ---------------- */
+const D = '2026-12-25', T0 = Date.parse(D + 'T09:00:00Z') / 1000;
+{
+  const a = srs.empty(), b = srs.empty();
+  srs.grade(a, 'art', 'der Tisch', false, D, T0); srs.merge(b, srs.unpack(srs.pack(a)));
+  t('a mistake made on one phone reaches the other', JSON.stringify(b.items) === JSON.stringify(a.items), JSON.stringify(b.items));
+  const old = srs.unpack(srs.pack(a));
+  srs.grade(a, 'art', 'der Tisch', true, D, T0 + 60);
+  t('an older copy never takes progress back', !srs.merge(a, old) && a.items['art:der Tisch'].box === 1, JSON.stringify(a.items));
+  t('a newer answer wins on the other phone', srs.merge(b, srs.unpack(srs.pack(a))) && b.items['art:der Tisch'].box === 1, JSON.stringify(b.items));
+  for (let i = 2; i <= srs.STEPS.length; i++) srs.grade(a, 'art', 'der Tisch', true, D, T0 + 60 * i);
+  t('a learned word is gone, and an older copy does not bring it back', !a.items['art:der Tisch'] && !srs.merge(a, old) && !a.items['art:der Tisch'], JSON.stringify(a));
+  srs.merge(b, srs.unpack(srs.pack(a)));
+  t('…and it goes on the other phone too', !b.items['art:der Tisch'], JSON.stringify(b));
+  srs.grade(b, 'art', 'der Tisch', false, D, T0 + 9000); srs.merge(a, srs.unpack(srs.pack(b)));
+  t('learned, then wrong again later: it is back on both', !!a.items['art:der Tisch'], JSON.stringify(a));
+  const page = { items: {}, gone: {}, days: { [D]: 4 } }; srs.merge(page, { items: {}, days: { [D]: 9, '2026-12-24': 10 } });
+  t('today\'s count: a page opened earlier takes over what the other page added', page.days[D] === 9 && page.days['2026-12-24'] === 10, JSON.stringify(page.days));
+  // a record from before the times were kept
+  const mine = { items: { 'art:der Hut': { box: 3, due: '2027-01-01', bad: 1 } }, days: {} };
+  srs.merge(mine, { items: { 'art:der Hut': { box: 0, due: '2026-01-01', bad: 1 }, 'art:die Uhr': { box: 0, due: '2026-01-01', bad: 2 } } });
+  t('an old record without times: only adds what this phone does not have', mine.items['art:der Hut'].box === 3 && mine.items['art:die Uhr'].bad === 2, JSON.stringify(mine));
+  t('notes about learned words are dropped after some months', !Object.keys(srs.tidy({ items: {}, days: {}, gone: { 'art:x': T0 } }, '2027-12-31').gone).length);
+}
+{
+  const bytes = (x) => new TextEncoder().encode(x).length;
+  const many = srs.empty(); WORDS.slice(0, 1000).forEach((w, i) => srs.grade(many, 'words', w.de, false, D, T0 + i));
+  const parts = srs.pack(many);
+  t('1 000 mistakes: every part fits into one record of Telegram (4 096)', parts.length === srs.PARTS && parts.every((x) => bytes(x) <= 4096), parts.map(bytes).join(' '));
+  t('…and all of them come back from the parts', JSON.stringify(Object.entries(srs.unpack(parts).items).sort()) === JSON.stringify(Object.entries(many.items).sort()));
+  const one = srs.empty(); srs.merge(one, srs.unpack(parts)); srs.grade(one, 'words', WORDS[5].de, true, D, T0 + 5000);
+  t('one answer changes one part only', srs.pack(one).filter((x, i) => x !== parts[i]).length === 1);
+  const lots = srs.empty(); for (let i = 0; i < 6000; i++) srs.grade(lots, 'order', 'Das ist ein langer Satz Nummer ' + i, false, D, T0 + i);
+  const p6 = srs.pack(lots), back = srs.unpack(p6).items;
+  t('more than fits: the parts stay within the limit and keep the newest', p6.every((x) => bytes(x) <= 4096) && !!back['order:Das ist ein langer Satz Nummer 5999'] && !back['order:Das ist ein langer Satz Nummer 0'], Object.keys(back).length);
+  t('a broken part is ignored', !Object.keys(srs.unpack(['x', null, '\t\t', 'a:b\tz\t']).items).length);
+}
 
 /* ---------------- the conversation ---------------- */
 const p = parse('```json\n{"reply": "Wann haben Sie Zeit?", "reply_uk": "Коли у Вас є час?", "ok": false, "corrected": "Ich möchte einen Termin.", "note": "Після möchte — знахідний відмінок: einen Termin."}\n```');

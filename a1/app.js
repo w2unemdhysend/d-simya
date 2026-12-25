@@ -21,11 +21,21 @@ const KEY = 'a1-progress';
 const P = { done: {}, last: 0 };
 (function init() { const s = load(KEY); if (s && s.done && typeof s.done === 'object') P.done = s.done; if (s && s.last >= 1 && s.last <= RAW.length) P.last = s.last; })();
 let cloudTimer = null;
-function saveP() { store(KEY, P); clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudSet('a1', { d: Object.keys(P.done).join(','), l: P.last }), 1500); }
+// In the cloud one text per person, "chapter:index.index.index,…": short, because a record there holds 4096 characters
+function doneText() {
+  const by = new Map();
+  for (const k of Object.keys(P.done)) { const [ch, i] = k.split(':').map(Number); if (!by.has(ch)) by.set(ch, []); by.get(ch).push(i); }
+  return [...by].map(([ch, list]) => `${ch}:${list.sort((a, b) => a - b).join('.')}`).join(',');
+}
+function saveP() { store(KEY, P); clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudSet('a1', { d: doneText(), l: P.last }), 1500); }
 cloudGet('a1').then((c) => {   // another phone: what was solved there counts here too
   if (!c || typeof c.d !== 'string') return;
   let more = false;
-  for (const k of c.d.split(',')) if (/^\d+:\d+$/.test(k) && !P.done[k]) { P.done[k] = 1; more = true; }
+  for (const part of c.d.split(',')) {   // "6:0.1.2" (before: "6:0,6:1,6:2", which reads the same way)
+    if (!/^\d+:\d+(\.\d+)*$/.test(part)) continue;
+    const [ch, list] = part.split(':');
+    for (const i of list.split('.')) if (!P.done[`${ch}:${i}`]) { P.done[`${ch}:${i}`] = 1; more = true; }
+  }
   if (!P.last && c.l >= 1 && c.l <= RAW.length) { P.last = c.l; more = true; }
   if (!more) return;
   store(KEY, P);

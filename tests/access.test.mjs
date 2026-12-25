@@ -88,16 +88,20 @@ t('a pinned id whose username is no longer on the list is refused', !(await admi
 
 /* ---------- the chat commands ---------- */
 const SECRET = await hookSecret(TOKEN);
-async function tg(text, from) {
+async function tg(text, from, more = { text }, e = env) {
   messages.length = 0;
   const res = await worker.fetch(new Request('https://w.example/tg', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': SECRET },
-    body: JSON.stringify({ update_id: 1, message: { message_id: 1, from, chat: { id: from.id, type: 'private' }, text } }) }), env, { waitUntil() {} });
+    body: JSON.stringify({ update_id: 1, message: { message_id: 1, from, chat: { id: from.id, type: 'private' }, ...more } }) }), e, { waitUntil() {} }).catch((er) => ({ status: 'threw: ' + er.message }));
   return { status: res.status, msg: messages[0] };
 }
 r = await tg('/wort', { id: 303, first_name: 'Чужий', username: 'random_guy' });
 t('a stranger\'s command: silence', r.status === 200 && !r.msg);
 r = await tg('/start', { id: 303, first_name: 'Чужий', username: 'random_guy' });
 t('a stranger who presses /start themselves: one line that the bot is private', r.msg && r.msg.chat_id === 303 && r.msg.text.includes('приватний бот'), r.msg && r.msg.text);
+r = await tg('', { id: 303, first_name: 'Чужий', username: 'random_guy' }, { voice: { file_id: 'v1', duration: 3 } });
+t('a stranger\'s voice message: silence, and Telegram gets its 200', r.status === 200 && !r.msg, JSON.stringify(r));
+r = await tg('', { id: 201, first_name: 'Таша', username: 'tasha_new' }, { voice: { file_id: 'v1', duration: 3 } }, { ...env, SCANS: { ...SCANS, put: async () => { throw new Error('KV down'); } } });
+t('something breaks while answering: still 200, so Telegram does not send the same message again and again', r.status === 200, JSON.stringify(r));
 r = await tg('/wort', { id: 201, first_name: 'Таша', username: 'tasha_new' });
 t('the people on the list get answers as before', r.msg && /Слово дня/.test(r.msg.text));
 

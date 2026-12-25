@@ -193,9 +193,9 @@ export function question(trainer, range = [1, 32], rnd = Math.random, only = nul
     case 'case': {
       const list = nouns.filter((x) => !x.n.weak);
       const x = (only && byKey(list, only.split('|')[0])) || pick(list, rnd), n = x.n;
-      const kindPick = rnd();
-      if (kindPick < 0.35) {   // a Wechselpräposition: Wo? (Dativ) or Wohin? (Akkusativ)
-        const [prep, puk] = pick(PREP.Wechsel, rnd), c = rnd() < 0.5 ? 'Dat' : 'Akk', answer = DEF[c][n.g];
+      const again = /^(W?)(Akk|Dat)(i?)$/.exec((only && only.split('|')[1]) || '');   // the very same item: case, article, Wo?/Wohin?
+      if (again ? again[1] : rnd() < 0.35) {   // a Wechselpräposition: Wo? (Dativ) or Wohin? (Akkusativ)
+        const [prep, puk] = pick(PREP.Wechsel, rnd), c = again ? again[2] : rnd() < 0.5 ? 'Dat' : 'Akk', answer = DEF[c][n.g];
         // in dem → im, in das → ins, an dem → am, an das → ans: asked only where the article stays apart
         const merged = (prep === 'in' || prep === 'an') && ((c === 'Dat' && n.g !== 'f') || (c === 'Akk' && n.g === 'n'));
         if (merged) return question('case', range, rnd, only);
@@ -203,7 +203,7 @@ export function question(trainer, range = [1, 32], rnd = Math.random, only = nul
           options: ['der', 'die', 'das', 'den', 'dem'], answer,
           explain: `${prep} ${answer} ${n.word}: «${c === 'Dat' ? 'Wo? (де?)' : 'Wohin? (куди?)'}» → ${CASE_UK[c]}. ${n.art} ${n.word}.` };
       }
-      const c = rnd() < 0.5 ? 'Akk' : 'Dat', [prep, puk] = pick(PREP[c], rnd), indef = rnd() < 0.4;
+      const c = again ? again[2] : rnd() < 0.5 ? 'Akk' : 'Dat', [prep, puk] = pick(PREP[c], rnd), indef = again ? !!again[3] : rnd() < 0.4;
       const table = indef ? INDEF : DEF, answer = table[c][n.g];
       const contracted = !indef && ((prep === 'bei' || prep === 'von') && n.g !== 'f') || (!indef && prep === 'zu');
       if (contracted) return question('case', range, rnd, only);   // beim, vom, zum, zur: practised in the chapters
@@ -214,9 +214,10 @@ export function question(trainer, range = [1, 32], rnd = Math.random, only = nul
     case 'adj': {
       const list = nouns.filter((x) => !x.n.weak);
       const x = (only && byKey(list, only.split('|')[0])) || pick(list, rnd), n = x.n, [adj, auk] = pick(ADJ, rnd);
-      const type = pick(['def', 'indef', 'none', 'kein'], rnd), c = pick(['Nom', 'Akk', 'Dat'], rnd);
+      const again = /^(def|indef|none|kein)(Nom|Akk|Dat)(p?)$/.exec((only && only.split('|')[1]) || '');   // the very same item
+      const type = again ? again[1] : pick(['def', 'indef', 'none', 'kein'], rnd), c = again ? again[2] : pick(['Nom', 'Akk', 'Dat'], rnd);
       // with no article only the plural: «gute Kinder» (a single countable thing needs an article)
-      const plural = n.pl && (type === 'none' || ((type === 'def' || type === 'kein') && rnd() < 0.25));
+      const plural = n.pl && (again ? !!again[3] : type === 'none' || ((type === 'def' || type === 'kein') && rnd() < 0.25));
       if (type === 'none' && !plural) return question('adj', range, rnd, only);
       const g = plural ? 'pl' : n.g, endT = type === 'kein' ? 'indef' : type;
       if (type === 'indef' && plural) return question('adj', range, rnd, only);
