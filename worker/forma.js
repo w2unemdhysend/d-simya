@@ -107,8 +107,9 @@ export class Forma {
   }
   async pair({ dev, h, name, max = 3 }) {
     const list = [...(await this.s.list({ prefix: 'dev:' })).entries()].sort((a, b) => a[1].at - b[1].at), dropped = [];
+    const at = Math.max(Date.now(), ...list.map(([, d]) => d.at + 1));   // always after the others, also within one millisecond
     while (list.length >= max) { const [k, d] = list.shift(); await this.s.delete(k); dropped.push(d.h); }
-    await this.s.put('dev:' + dev, { name, h, at: Date.now(), last: null });
+    await this.s.put('dev:' + dev, { name, h, at, last: null });
     return { dropped };
   }
   async unlink(dev) {
