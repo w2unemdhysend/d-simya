@@ -180,9 +180,11 @@ async def main():
         check('where: tapping "олія" searches for it: cooking oil → grey bin in a closed bottle, not the sink', r and r[0][1] == 'rest' and 'Не в раковину' in r[0][2], str(r))
         check('calendar note: hidden in November', await pg.is_hidden('#cal-end'))
         check('where: fits 390 px', await pg.evaluate('document.documentElement.scrollWidth <= innerWidth'))
-        await pg.clock.set_fixed_time(datetime.datetime(2026, 12, 10, 12, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=1))))
+        # the calendar's last December (whatever year it ends): next year's dates are not in yet
+        end = int(json.load(open(os.path.join(ROOT, 'smittia', 'kalender.json'), encoding='utf-8'))['until'][:4])
+        await pg.clock.set_fixed_time(datetime.datetime(end, 12, 10, 12, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=1))))
         await pg.reload(); await pg.wait_for_function("!document.getElementById('where-sum').hidden")
-        check('calendar note: in December it says next year is not published yet', await pg.is_visible('#cal-end') and 'до 31 грудня' in await pg.text_content('#cal-end') and '2027' in await pg.text_content('#cal-end'), await pg.text_content('#cal-end'))
+        check('calendar note: in December it says next year is not published yet', await pg.is_visible('#cal-end') and 'до 31 грудня' in await pg.text_content('#cal-end') and str(end + 1) in await pg.text_content('#cal-end'), await pg.text_content('#cal-end'))
         await ctx.close()
         await browser.close()
 

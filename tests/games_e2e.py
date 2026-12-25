@@ -47,6 +47,10 @@ async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
         ctx = await browser.new_context(viewport={'width': 340, 'height': 760})
+        # the page lives in November (its clock still runs): in December the Advent skin opens by itself and the counts below would be one more
+        await ctx.add_init_script("""(() => { const D = Date, off = D.parse('2026-11-20T12:00:00+01:00') - D.now();
+          class F extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }
+          window.Date = F; })()""")
         await ctx.route('**/telegram.org/**', lambda r: r.fulfill(body=TG, content_type='text/javascript'))
         await ctx.route('**/*.workers.dev/**', lambda r: r.abort())
         # what would be played: the clip's address (or the blob fetched ahead)

@@ -2,6 +2,8 @@
 // Progress stays on the phone and in Telegram's cloud; mistakes come back by the trainers' spaced repetition.
 import { $, tg, haptic, load, store, cloudGet, cloudSet, plural } from '../../igry/kit.js';
 import { esc } from '../../assets/site.js';
+// a question or answer: may break after a slash, so «Ministerpräsidentinnen/Ministerpräsidenten.» fits a narrow phone
+const brk = (t) => esc(t).replace(/\//g, '/<wbr>');
 import { QUESTIONS, BY_ID, TOPICS, EXAM, STAND, examSet } from './data.js';
 import * as srs from '../trener/srs.js';
 
@@ -83,14 +85,14 @@ const img = (x) => (x.img ? `<img src="img/${esc(x.img)}" alt="${x.img === 'lid-
   (x.photo && x.id === 55 ? '<p class="photo">На фото в офіційному каталозі — велика будівля зі скляним куполом.</p>' : '');
 function qHTML(x, n, of) {
   return `<section class="card qcard"><span class="num">${x.t === 'nrw' ? 'NRW' : '№'} ${esc(String(x.id).replace('nrw', ''))} · ${n} з ${of}</span>
-    <div class="de" lang="de">${esc(x.q)}</div>${P.uk ? `<div class="uk">${esc(x.uk)}</div>` : `<button class="linkbtn" type="button" data-showuk>Показати переклад</button><div class="uk" hidden>${esc(x.uk)}</div>`}${img(x)}</section>`;
+    <div class="de" lang="de">${brk(x.q)}</div>${P.uk ? `<div class="uk">${brk(x.uk)}</div>` : `<button class="linkbtn" type="button" data-showuk>Показати переклад</button><div class="uk" hidden>${brk(x.uk)}</div>`}${img(x)}</section>`;
 }
 function renderQ() {
   const v = $('#view-run'), x = R.list[R.i];
   const head = `<div class="head"><button class="linkbtn" type="button" data-quit>← Назад</button><span class="note">${esc(R.title)}</span>${R.exam ? '<span class="timer" id="timer"></span>' : ''}</div>`;
   const picked = R.exam ? R.answers[R.i] : null;
   v.innerHTML = head + qHTML(x, R.i + 1, R.list.length) +
-    `<div class="opts">${x.o.map((o, i) => `<button class="opt${picked === i ? ' picked' : ''}" type="button" data-o="${i}"><b lang="de">${esc(o)}</b>${P.uk ? `<small>${esc(x.ou[i])}</small>` : ''}</button>`).join('')}</div><div id="fb"></div>` +
+    `<div class="opts">${x.o.map((o, i) => `<button class="opt${picked === i ? ' picked' : ''}" type="button" data-o="${i}"><b lang="de">${brk(o)}</b>${P.uk ? `<small>${brk(x.ou[i])}</small>` : ''}</button>`).join('')}</div><div id="fb"></div>` +
     (R.exam ? `<p class="note">Вийти з іспиту можна кнопкою «Назад», але результат тоді не збережеться.</p><div class="dots" aria-label="Питання іспиту">${R.list.map((_, i) => `<button type="button" data-jump="${i}" class="${R.answers[i] != null ? 'ok' : ''}${i === R.i ? ' cur' : ''}" aria-label="Питання ${i + 1}${R.answers[i] != null ? ', є відповідь' : ''}">${i + 1}</button>`).join('')}</div>
       <button class="bigbtn" type="button" id="exam-next">${R.i + 1 < R.list.length ? 'Далі' : 'Перевірити'}</button><button class="bigbtn ghost" type="button" id="exam-end">Здати іспит</button>` : '');
   if (R.exam) tickExam();
@@ -107,7 +109,7 @@ function answer(i) {
   save();
   document.querySelectorAll('.opt').forEach((b, j) => { b.disabled = true; if (j === x.a) b.classList.add('right'); if (j === i && !ok) b.classList.add('wrong'); });
   haptic(ok ? 'ok' : 'error');
-  $('#fb').innerHTML = `<p class="note" style="margin:4px 0 8px;${ok ? 'color:var(--on)' : 'color:var(--danger)'};font-weight:600">${ok ? '✓ Правильно' : `✗ Правильна відповідь: «${esc(x.o[x.a])}»`}</p>
+  $('#fb').innerHTML = `<p class="note" style="margin:4px 0 8px;${ok ? 'color:var(--on)' : 'color:var(--danger)'};font-weight:600">${ok ? '✓ Правильно' : `✗ Правильна відповідь: «${brk(x.o[x.a])}»`}</p>
     <button class="bigbtn" type="button" id="next">${R.i + 1 < R.list.length ? 'Далі' : 'Результат'}</button>`;
   $('#next').focus({ preventScroll: true });
 }
@@ -126,7 +128,7 @@ function finishExam() {
   $('#view-run').innerHTML = `<div class="head"><button class="linkbtn" type="button" data-quit>← До розділу</button></div>
     <section class="card res ${pass ? 'pass' : 'fail'}"><div class="big">${right} з ${R.list.length}</div>
       <p><b>${pass ? '✓ Тест на громадянство складено (потрібно 17)' : lid ? '✓ Сертифікат «Leben in Deutschland» (15), але для громадянства потрібно 17' : '✗ Поки не складено: потрібно 17 правильних (15 — для інтеграційного курсу)'}</b></p></section>
-    <ol class="cat">${R.list.map((x, i) => { const ok = R.answers[i] === x.a; return `<li><small>${ok ? '✓' : '✗'} № ${esc(String(x.id).replace('nrw', 'NRW '))}</small><span lang="de">${esc(x.q)}</span>${R.answers[i] != null && !ok ? `<small>Твоя відповідь: <span lang="de">${esc(x.o[R.answers[i]])}</span></small>` : R.answers[i] == null ? '<small>Без відповіді</small>' : ''}<span class="a" lang="de">${esc(x.o[x.a])}</span><small>${esc(x.ou[x.a])}</small></li>`; }).join('')}</ol>`;
+    <ol class="cat">${R.list.map((x, i) => { const ok = R.answers[i] === x.a; return `<li><small>${ok ? '✓' : '✗'} № ${esc(String(x.id).replace('nrw', 'NRW '))}</small><span lang="de">${brk(x.q)}</span>${R.answers[i] != null && !ok ? `<small>Твоя відповідь: <span lang="de">${esc(x.o[R.answers[i]])}</span></small>` : R.answers[i] == null ? '<small>Без відповіді</small>' : ''}<span class="a" lang="de">${brk(x.o[x.a])}</span><small>${brk(x.ou[x.a])}</small></li>`; }).join('')}</ol>`;
   window.scrollTo(0, 0);
 }
 $('#view-run').addEventListener('click', (e) => {
@@ -153,7 +155,7 @@ function renderList(q) {
   if (!$('#lq')) v.innerHTML = `<div class="head"><button class="linkbtn" type="button" data-quit>← Назад</button><span class="note" id="lcount"></span></div>
     <input class="search" id="lq" type="search" placeholder="Слово німецькою чи українською, або номер" aria-label="Пошук у каталозі" autocomplete="off"><ol class="cat" id="lcat"></ol>`;
   $('#lcount').textContent = `${list.length} ${plural(list.length, 'питання', 'питання', 'питань')}`;
-  $('#lcat').innerHTML = list.slice(0, 120).map((x) => `<li><small>№ ${esc(String(x.id).replace('nrw', 'NRW '))}</small><span lang="de">${esc(x.q)}</span><small>${esc(x.uk)}</small>${x.img ? `<img src="img/${esc(x.img)}" alt="" loading="lazy" style="max-width:100%;background:#fff;border-radius:8px;padding:4px">` : ''}<span class="a" lang="de">✓ ${esc(x.o[x.a])}</span><small>${esc(x.ou[x.a])}</small></li>`).join('') +
+  $('#lcat').innerHTML = list.slice(0, 120).map((x) => `<li><small>№ ${esc(String(x.id).replace('nrw', 'NRW '))}</small><span lang="de">${brk(x.q)}</span><small>${brk(x.uk)}</small>${x.img ? `<img src="img/${esc(x.img)}" alt="" loading="lazy" style="max-width:100%;background:#fff;border-radius:8px;padding:4px">` : ''}<span class="a" lang="de">✓ ${brk(x.o[x.a])}</span><small>${brk(x.ou[x.a])}</small></li>`).join('') +
     (list.length > 120 ? '<li><small>Показано перші 120. Уточни пошук, щоб побачити решту.</small></li>' : '');
 }
 $('#view-list').addEventListener('input', (e) => { if (e.target.id === 'lq') renderList(e.target.value); });

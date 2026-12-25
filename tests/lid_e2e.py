@@ -85,6 +85,15 @@ async def main():
         check('…the second hands in: 20 of 33, passed (17 needed), every answer listed', '20 з 33' in res and 'складено' in res and await pg.locator('#view-run .cat li').count() == 33, res[:200])
         if OUT: await pg.screenshot(path=os.path.join(OUT, 'lid-exam.png'))
         check('390 px: nothing scrolls sideways', await pg.evaluate(OVERFLOW) <= 0)
+        # a wide font (DejaVu Sans, as on the test server): «…innen/…» pairs break after the slash, the page stays 390 px wide
+        await pg.add_style_tag(content='*{font-family:"DejaVu Sans",Verdana,sans-serif!important}')
+        await pg.wait_for_timeout(100)
+        check('a wide font: the exam result still fits 390 px', await pg.evaluate(OVERFLOW) <= 0)
+        await pg.click('#view-run [data-quit]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-mode="list"]'); await pg.wait_for_timeout(200)
+        await pg.fill('#lq', 'Regierungschef'); await pg.wait_for_timeout(150)
+        check('…the catalogue with «Regierungschefinnen/Regierungschefs»: may break after the slash, fits 390 px',
+              await pg.locator('#lcat li').count() >= 2 and 'Regierungschefinnen/<wbr>' in await pg.inner_html('#lcat') and await pg.evaluate(OVERFLOW) <= 0)
         await ctx.close()
 
         ctx, pg = await phone(browser, base, width=340, scheme='dark')

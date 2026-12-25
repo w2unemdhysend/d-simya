@@ -137,7 +137,11 @@ async def main():
         await pg.keyboard.down('ArrowRight'); await pg.wait_for_timeout(500); await pg.keyboard.up('ArrowRight')
         await pg.keyboard.down('Space'); await pg.wait_for_timeout(120); await pg.keyboard.up('Space'); await pg.wait_for_timeout(300)
         k = await pg.evaluate("({x: window.__hop.engine.world.p.x, j: window.__hop.engine.world.jumps})")
-        await pg.keyboard.down('ArrowUp'); await pg.wait_for_timeout(120); await pg.keyboard.up('ArrowUp'); await pg.wait_for_timeout(700)
+        # a jump only starts on the ground: on a slow machine the first one can still be in the air here, so wait for the landing
+        await pg.wait_for_function("window.__hop.engine.world.p.ground >= 0", timeout=5000)
+        await pg.keyboard.down('ArrowUp'); await pg.wait_for_timeout(120); await pg.keyboard.up('ArrowUp')
+        try: await pg.wait_for_function("window.__hop.engine.world.jumps >= 2", timeout=3000)
+        except Exception: pass
         k2 = await pg.evaluate("window.__hop.engine.world.jumps")
         check('keys: an arrow runs, the space bar jumps, the up arrow too', k['x'] > x0 + 1 and k['j'] == 1 and k2 == 2, f'{x0} → {k} {k2}')
 

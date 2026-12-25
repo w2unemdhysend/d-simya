@@ -69,6 +69,8 @@
 .dots .cur{box-shadow:0 0 0 2px var(--ink)}
 .cat{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .cat li{padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;gap:4px}
+/* a word still too long for the line wraps instead of pushing the page sideways */
+.cat li,.opt,.qcard{overflow-wrap:anywhere}
 .cat .a{color:var(--on);font-weight:600}
 .cat small{color:var(--muted)}
 .search{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
@@ -94,6 +96,6 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="../../assets/ui.js?v=1a627530"></script>
-<script type="module" src="app.js?v=977c7ca1"></script>
+<script type="module" src="app.js?v=45b70d9f"></script>
 </body>
 </html>
