@@ -13,6 +13,12 @@ const LEVELS = { a1: ['A1', [1, 16]], a2: ['A2', [17, 32]], b1: ['B1', [33, 48]]
 let state = Object.assign(srs.empty(), load(SKEY) || {});
 let level = LEVELS[load('a1-trener-level')] ? load('a1-trener-level') : 'a1';
 const save = () => { srs.tidy(state, today()); store(SKEY, state); cloudSet(SKEY, { items: state.items }); };
+// «Без звуку» (the speaker in the header): no word or sentence is read aloud after an answer, e.g. on the bus. Kept on this phone.
+let muted = load('a1-trener-mute') === true;
+const muteBtn = $('#mutebtn');
+const showMute = () => { if (!muteBtn) return; muteBtn.setAttribute('aria-pressed', String(muted)); muteBtn.title = muted ? 'Звук вимкнено' : 'Без звуку'; };
+if (muteBtn) muteBtn.addEventListener('click', () => { muted = !muted; store('a1-trener-mute', muted); if (muted) sound.stop(); showMute(); haptic('tap'); });
+showMute();
 cloudGet(SKEY).then((c) => {   // another phone: its mistakes come back here too
   if (!c || !c.items) return;
   for (const [k, v] of Object.entries(c.items)) if (!state.items[k] || state.items[k].due > v.due) state.items[k] = v;
@@ -91,7 +97,7 @@ function answer(ok, given) {
     if (!S.again.has(q.key) && S.list.length < N + 5) { S.again.add(q.key); S.list.splice(Math.min(S.i + 3, S.list.length), 0, { t: x.t, q: { ...q } }); }
   }
   haptic(ok ? 'ok' : 'error');
-  if (q.say && sound.has(q.say)) sound.say(q.say);
+  if (!muted && q.say && sound.has(q.say)) sound.say(q.say);
   $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? '✓ Правильно' : '✗ Не так'}</b><span lang="de">${esc(q.explain)}</span></div>
     <button class="bigbtn" type="button" id="next" style="margin-top:10px">${S.i + 1 < S.list.length ? 'Далі' : 'Результат'}</button>`;
   $('#next').focus({ preventScroll: true });

@@ -98,6 +98,23 @@ async def main():
         await pg.click('[data-start="mix"]'); await pg.wait_for_timeout(200)
         check('…repeating starts with that noun', (await pg.text_content('.q .task')).endswith(word))
         await pg.click('[data-quit]'); await pg.wait_for_timeout(200)
+
+        # «Без звуку»: nothing is read aloud after an answer; kept after a reload; off again, the word is heard
+        COUNT_PLAYS = "() => { window.__plays = 0; const p = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__plays++; return p.call(this).catch(() => {}); }; }"
+        check('a speaker in the header, sound on at first', await pg.is_visible('.toprow #mutebtn') and await pg.get_attribute('#mutebtn', 'aria-pressed') == 'false')
+        await pg.click('#mutebtn'); await pg.wait_for_timeout(100)
+        check('…tapped: «Без звуку» on, the speaker crossed out', await pg.get_attribute('#mutebtn', 'aria-pressed') == 'true' and await pg.is_visible('#mutebtn .i-off') and await pg.is_hidden('#mutebtn .i-on'))
+        await pg.reload(); await pg.wait_for_timeout(400)
+        await pg.evaluate(COUNT_PLAYS)
+        check('…kept after a reload', await pg.get_attribute('#mutebtn', 'aria-pressed') == 'true')
+        await pg.click('[data-start="art"]'); await pg.wait_for_timeout(200)
+        await pg.click('.opt >> nth=0'); await pg.wait_for_timeout(300)
+        check('muted: an answer plays nothing', await pg.evaluate('window.__plays') == 0 and await pg.locator('#fb .fb').count() == 1)
+        await pg.click('#mutebtn'); await pg.wait_for_timeout(100)
+        await pg.click('#next'); await pg.wait_for_timeout(150)
+        await pg.click('.opt >> nth=0'); await pg.wait_for_timeout(300)
+        check('sound on again: the answer reads the word aloud', await pg.get_attribute('#mutebtn', 'aria-pressed') == 'false' and await pg.evaluate('window.__plays') >= 1)
+        await pg.click('[data-quit]'); await pg.wait_for_timeout(200)
         # word order
         await pg.click('[data-start="order"]'); await pg.wait_for_timeout(200)
         right = await pg.evaluate("""async () => { const m = await import('/a1/trener/gen.js'); return null; }""")
